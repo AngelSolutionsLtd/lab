@@ -224,7 +224,7 @@
     <BubbleMenu
       v-if="editor && editable && features.links"
       :editor="editor"
-      :tippy-options="{ theme: 'tiptap-bubble', placement: 'bottom', offset: [0, 6], zIndex: 60 }"
+      :options="{ placement: 'bottom', offset: 6 }"
       :should-show="({ editor }) => editor.isActive('link') && !showLinkDialog"
       class="tiptap__link-bubble"
     >
@@ -242,7 +242,7 @@
     <BubbleMenu
       v-if="editor && editable && features.tables"
       :editor="editor"
-      :tippy-options="{ theme: 'tiptap-bubble', duration: 100, placement: 'bottom', offset: [0, 12], zIndex: 50 }"
+      :options="{ placement: 'bottom', offset: 12 }"
       :should-show="tableIsActive"
       class="tiptap__table-bubble"
     >
@@ -316,15 +316,12 @@
 </template>
 
 <script>
-import { useEditor, EditorContent, BubbleMenu } from '@tiptap/vue-3';
+import { useEditor, EditorContent } from '@tiptap/vue-3';
+import { BubbleMenu } from '@tiptap/vue-3/menus';
 import StarterKit from '@tiptap/starter-kit';
-import Underline from '@tiptap/extension-underline';
-import TextAlign from '@tiptap/extension-text-align';
-import Link from '@tiptap/extension-link';
-import Table from '@tiptap/extension-table';
-import TableRow from '@tiptap/extension-table-row';
-import TableHeader from '@tiptap/extension-table-header';
-import TableCell from '@tiptap/extension-table-cell';
+import { TextAlign } from '@tiptap/extension-text-align';
+import { Link } from '@tiptap/extension-link';
+import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table';
 import { watch, ref, nextTick, computed, onMounted, onUnmounted } from 'vue';
 
 const DEFAULT_FEATURES = {
@@ -482,26 +479,37 @@ export default {
         handlePaste:   (_view, event) => { emit('onPaste', event); return false; },
       },
       extensions: [
-        StarterKit,
-        Underline,
+        // v3 StarterKit bundles Underline and Link. Link is disabled here because
+        // we register our own extended version below (adds target/rel attributes).
+        StarterKit.configure({ link: false }),
         TextAlign.configure({ types: ['heading', 'paragraph'] }),
         Link.extend({
           addAttributes() {
             return {
               ...this.parent?.(),
+              // Only `_blank` or nothing is accepted; any other target value from
+              // loaded/pasted HTML is dropped. A new-tab link always gets
+              // rel="noopener noreferrer" (prevents reverse tabnabbing).
               target: {
                 default: null,
-                parseHTML: (el) => el.getAttribute('target'),
-                renderHTML: (attrs) => attrs.target ? { target: attrs.target } : {},
+                parseHTML: (el) => (el.getAttribute('target') === '_blank' ? '_blank' : null),
+                renderHTML: (attrs) => (attrs.target === '_blank' ? { target: '_blank', rel: 'noopener noreferrer' } : {}),
               },
+              // rel is derived from target above, so never read it from incoming HTML
               rel: {
                 default: null,
-                parseHTML: (el) => el.getAttribute('rel'),
-                renderHTML: (attrs) => attrs.rel ? { rel: attrs.rel } : {},
+                parseHTML: () => null,
+                rendered: false,
               },
             };
           },
-        }).configure({ openOnClick: false, HTMLAttributes: {} }),
+        }).configure({
+          openOnClick: false,
+          // Link's defaults put target="_blank" on EVERY link, and configure()
+          // deep-merges (so `{}` wouldn't clear them). Null them so target/rel
+          // come only from our attributes above, driven by the "new tab" checkbox.
+          HTMLAttributes: { target: null, rel: null, class: null },
+        }),
         Table.configure({ resizable: false }),
         TableRow,
         TableHeader,
@@ -523,7 +531,7 @@ export default {
 
     watch(() => props.modelValue, (val) => {
       if (editor.value && editor.value.getHTML() !== val) {
-        editor.value.commands.setContent(val || '', false);
+        editor.value.commands.setContent(val || '', { emitUpdate: false });
       }
     });
     watch(() => props.editable, (val) => editor.value?.setEditable(val));
@@ -588,16 +596,16 @@ const activeLinkUrl = computed(() => editor.value?.getAttributes('link').href ||
       const url  = sanitizeUrl(linkUrl.value);
       const text = linkText.value.trim();
       // Only allow safe, whitelisted target values — never trust user input directly
+      // (rel="noopener noreferrer" is added automatically by the Link extension for _blank)
       const target = linkNewTab.value ? '_blank' : null;
-      const rel    = linkNewTab.value ? 'noopener noreferrer' : null;
       if (url) {
         if (text) {
           editor.value?.chain().focus()
             .extendMarkRange('link').deleteSelection()
-            .insertContent({ type: 'text', text, marks: [{ type: 'link', attrs: { href: url, target, rel } }] })
+            .insertContent({ type: 'text', text, marks: [{ type: 'link', attrs: { href: url, target } }] })
             .run();
         } else {
-          editor.value?.chain().focus().extendMarkRange('link').setLink({ href: url, target, rel }).run();
+          editor.value?.chain().focus().extendMarkRange('link').setLink({ href: url, target }).run();
         }
       }
       showLinkDialog.value = false;
@@ -888,6 +896,8 @@ const activeLinkUrl = computed(() => editor.value?.getAttributes('link').href ||
   font-size: 13px; color: #374151;
 }
 .tiptap__dialog-check input[type="checkbox"] {
+  /* Undo the .tiptap-root input reset above, which hides native checkboxes */
+  -webkit-appearance: checkbox; appearance: auto;
   width: 15px; height: 15px; margin: 0;
   accent-color: var(--te-accent); cursor: pointer; flex-shrink: 0;
 }
@@ -897,13 +907,12 @@ const activeLinkUrl = computed(() => editor.value?.getAttributes('link').href ||
 .tiptap-root .tiptap__dialog-btn--primary { background: var(--te-accent); color: #fff; border-color: var(--te-accent); }
 .tiptap-root .tiptap__dialog-btn--primary:hover { background: var(--te-accent-dark); border-color: var(--te-accent-dark); }
 
-/* ── Tippy reset for bubble menus ──────────────────────────────────── */
-.tippy-box[data-theme~='tiptap-bubble'] { background: transparent; box-shadow: none; border: none; overflow: visible; }
-.tippy-box[data-theme~='tiptap-bubble'] > .tippy-content { padding: 0; overflow: visible; }
-.tippy-box[data-theme~='tiptap-bubble'] > .tippy-arrow { display: none; }
+/* ── Bubble menus (positioned by Floating UI; it sets top/left/visibility/opacity) ── */
+.tiptap__link-bubble, .tiptap__table-bubble { transition: opacity 100ms ease; }
 
 /* ── Link bubble ───────────────────────────────────────────────────── */
 .tiptap__link-bubble {
+  z-index: 60;
   display: flex; align-items: center; gap: 2px;
   padding: 3px 8px 3px 6px;
   background: #fff; border: 1px solid var(--te-border);
@@ -914,6 +923,7 @@ const activeLinkUrl = computed(() => editor.value?.getAttributes('link').href ||
 
 /* ── Table bubble ──────────────────────────────────────────────────── */
 .tiptap__table-bubble {
+  z-index: 50;
   display: flex; align-items: center; gap: 1px; padding: 4px 6px;
   background: #fff; border: 1px solid var(--te-border);
   border-radius: 8px; box-shadow: 0 6px 22px rgba(0,0,0,0.11); overflow: visible;

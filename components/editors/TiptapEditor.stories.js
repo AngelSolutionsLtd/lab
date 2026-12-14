@@ -4,6 +4,14 @@ import TiptapEditor from './TiptapEditor.vue';
 export default {
   title: 'Components/Editors/Tiptap Editor',
   component: TiptapEditor,
+  tags: ['autodocs'],
+  parameters: {
+    docs: {
+      description: {
+        component: 'Rich-text editor built on **Tiptap v3** (MIT licence, free for commercial use). Bubble menus are positioned with Floating UI.',
+      },
+    },
+  },
   argTypes: {
     modelValue: { control: 'text' },
     height: { control: 'number' },
