@@ -18,6 +18,7 @@ export default {
     editable: { control: 'boolean' },
     placeholder: { control: 'text' },
     features: { control: 'object' },
+    voiceInput: { control: 'boolean' },
   },
 };
 
@@ -181,3 +182,22 @@ CustomToolbar.args = {
   features: {},
 };
 CustomToolbar.storyName = 'Custom toolbar slot';
+
+/** Speech — dictation mic in the editor box (voiceInput prop). Uses the Web Speech API; hidden in unsupported browsers */
+export const Speech = Template.bind({});
+Speech.args = {
+  modelValue: SAMPLE_CONTENT,
+  height: 300,
+  editable: true,
+  placeholder: 'Start typing or press the mic to dictate…',
+  features: {},
+  voiceInput: true,
+};
+Speech.storyName = 'Speech';
+Speech.parameters = {
+  docs: {
+    description: {
+      story: 'Set `voice-input` to show the VoiceInput microphone in the bottom-right of the editor box, as in Perspective: `<TiptapEditor v-model="html" voice-input />`. Click it and speak — finished phrases are inserted at the cursor. Uses the Web Speech API (Chrome, Edge and Safari); the mic is hidden in unsupported browsers and when the editor is read-only.',
+    },
+  },
+};

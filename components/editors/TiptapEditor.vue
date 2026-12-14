@@ -4,7 +4,7 @@
   <!-- Fixed-position tooltip for bubble menus -->
   <div v-if="bubbleTip.visible" class="tiptap__bubble-tip" :style="{ left: bubbleTip.x + 'px', top: bubbleTip.y + 'px' }">{{ bubbleTip.text }}</div>
 
-  <div class="te-frame" :class="{ 'te-frame--fullscreen': isFullscreen, 'te-frame--focused': isFocused }">
+  <div class="te-frame" :class="{ 'te-frame--fullscreen': isFullscreen, 'te-frame--focused': isFocused, 'te-frame--listening': isListening }">
   <div class="tiptap" :class="{ 'tiptap--fullscreen': isFullscreen }">
 
     <!-- ── Main toolbar ─────────────────────────────────────────────── -->
@@ -295,9 +295,38 @@
     </div>
 
     <!-- ── Editor content ────────────────────────────────────────────── -->
-    <div class="tiptap__content-wrap">
+    <div class="tiptap__content-wrap" :class="{ 'tiptap__content-wrap--voice': voiceInput && editable && isVoiceSupported }">
       <div v-if="isEmpty && placeholder" class="tiptap__placeholder">{{ placeholder }}</div>
       <editor-content :editor="editor" class="tiptap__body" :style="{ minHeight: height + 'px' }" />
+
+      <!-- ── Dictation mic (voiceInput prop) — Perspective's VoiceInput classes ── -->
+      <template v-if="voiceInput && editable && isVoiceSupported">
+        <div v-if="isListening" class="voice-input__listening-overlay">
+          <span class="entypo--mic voice-input__listening-spinner" />
+          <span class="voice-input__listening-text">Listening…</span>
+        </div>
+
+        <div v-if="voiceError" class="voice-input__error-overlay">
+          <span class="voice-input__error-text">{{ voiceError }}</span>
+          <button type="button" class="voice-input__error-dismiss" aria-label="Dismiss" @click="voiceError = ''">
+            <span class="entypo--cancel" />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="voice-input__mic-btn"
+          :class="{ 'voice-input__mic-btn--listening': isListening }"
+          :aria-pressed="isListening"
+          :aria-label="isListening ? 'Stop listening' : 'Start dictating'"
+          title="Press to dictate"
+          @mousedown.prevent
+          @click="toggleListening"
+        >
+          <span v-if="!isListening" class="entypo--mic voice-input__mic-icon" />
+          <span v-else class="entypo--stop voice-input__stop-icon" />
+        </button>
+      </template>
     </div>
 
     <!-- ── Status bar ────────────────────────────────────────────────── -->
@@ -398,6 +427,113 @@ function useMenuKeyNav(menuRef, triggerRef, showRef) {
   return { onKeydown };
 }
 
+// Dictation via the Web Speech API — same behaviour as VoiceInput
+const VOICE_SILENCE_TIMEOUT = 10; // seconds
+const VOICE_ERRORS = {
+  'no-speech':     'No speech detected.',
+  'audio-capture': 'No microphone found.',
+  'not-allowed':   'Microphone permission denied.',
+  network:         'Network error.',
+};
+
+function useVoiceInput(editor) {
+  const SpeechRecognition = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const isVoiceSupported = !!SpeechRecognition;
+  const isListening = ref(false);
+  const voiceError  = ref('');
+
+  let recognition  = null;
+  let userStopped  = false;
+  let silenceTimer = null;
+  let lastResultAt = 0;
+
+  const clearSilenceTimer = () => {
+    if (silenceTimer) { clearInterval(silenceTimer); silenceTimer = null; }
+  };
+
+  const stopListening = () => {
+    userStopped = true;
+    recognition?.stop();
+    isListening.value = false;
+    clearSilenceTimer();
+  };
+
+  const startSilenceTimer = () => {
+    clearSilenceTimer();
+    lastResultAt = Date.now();
+    silenceTimer = setInterval(() => {
+      if (Date.now() - lastResultAt >= VOICE_SILENCE_TIMEOUT * 1000) stopListening();
+    }, 1000);
+  };
+
+  // Insert a finished phrase at the cursor, adding a space if the previous character isn't one
+  const insertTranscript = (text) => {
+    const ed = editor.value;
+    const phrase = text.trim();
+    if (!phrase || !ed) return;
+    const { from } = ed.state.selection;
+    const before = ed.state.doc.textBetween(Math.max(0, from - 1), from, '\n');
+    const needsSpace = before && !/\s/.test(before);
+    ed.chain().focus().insertContent((needsSpace ? ' ' : '') + phrase).run();
+  };
+
+  const createRecognition = () => {
+    const r = new SpeechRecognition();
+    r.continuous = true;
+    r.interimResults = true; // interim results keep the silence timer alive; only final ones are inserted
+    r.lang = 'en-US';
+
+    r.onstart = () => {
+      isListening.value = true;
+      voiceError.value = '';
+      userStopped = false;
+      startSilenceTimer();
+    };
+    r.onresult = (event) => {
+      lastResultAt = Date.now();
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        if (event.results[i].isFinal) insertTranscript(event.results[i][0].transcript);
+      }
+    };
+    r.onerror = (event) => {
+      voiceError.value = VOICE_ERRORS[event.error] || `Error: ${event.error}`;
+    };
+    r.onend = () => {
+      if (!userStopped && isListening.value) {
+        r.start();
+      } else {
+        isListening.value = false;
+        clearSilenceTimer();
+      }
+    };
+    return r;
+  };
+
+  const toggleListening = () => {
+    if (!isVoiceSupported) return;
+    if (!recognition) recognition = createRecognition();
+    if (isListening.value) {
+      stopListening();
+    } else {
+      userStopped = false;
+      recognition.start();
+    }
+  };
+
+  const onVisibilityChange = () => {
+    if (document.hidden && isListening.value) stopListening();
+  };
+  onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange));
+  onUnmounted(() => {
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    clearSilenceTimer();
+    recognition?.abort();
+    recognition = null;
+  });
+
+  return { isVoiceSupported, isListening, voiceError, toggleListening, stopListening };
+}
+
 export default {
   name: 'TiptapEditor',
   components: { EditorContent, BubbleMenu },
@@ -408,6 +544,7 @@ export default {
     editable:    { type: Boolean, default: true },
     placeholder: { type: String,  default: '' },
     features:    { type: Object,  default: () => ({}) },
+    voiceInput:  { type: Boolean, default: false }, // show the dictation mic (Web Speech API)
   },
 
   emits: [
@@ -665,6 +802,10 @@ const activeLinkUrl = computed(() => editor.value?.getAttributes('link').href ||
     onMounted(() => document.addEventListener('keydown', onKeydown));
     onUnmounted(() => document.removeEventListener('keydown', onKeydown));
 
+    // Dictation mic (voiceInput prop)
+    const { isVoiceSupported, isListening, voiceError, toggleListening, stopListening } = useVoiceInput(editor);
+    watch(() => props.voiceInput, (on) => { if (!on && isListening.value) stopListening(); });
+
     return {
       editor, isFullscreen, isFocused, showLinkDialog,
       linkUrl, linkText, linkNewTab, linkInput, linkTextInput,
@@ -680,6 +821,7 @@ const activeLinkUrl = computed(() => editor.value?.getAttributes('link').href ||
       activeLinkUrl, truncatedLinkUrl, tableIsActive,
       doInsertTable, openLinkDialog, applyLink,
       copySelection, cutSelection, pasteContent,
+      isVoiceSupported, isListening, voiceError, toggleListening,
     };
   },
 };
@@ -980,4 +1122,26 @@ const activeLinkUrl = computed(() => editor.value?.getAttributes('link').href ||
 .tiptap__statusbar-sep { display: inline-block; width: 1px; height: 10px; background: var(--te-border-light); margin: 0 8px; }
 .tiptap__statusbar-logo { display: inline-flex; align-items: center; color: #6b7280; }
 .tiptap__statusbar-logo svg { height: 25px; width: auto; display: block; }
+
+/* ── Dictation mic (voiceInput prop) ───────────────────────────────── */
+.tiptap-root .voice-input__mic-btn {
+  bottom: 16px; z-index: 5;
+  background: rgba(244, 232, 252, 0.3); border: 1px solid #d499fa; border-radius: 4px;
+}
+.tiptap-root .voice-input__mic-btn:hover:not(:disabled),
+.tiptap-root .voice-input__mic-btn--listening { background-color: #f8effe; }
+.tiptap-root .voice-input__error-dismiss { border-radius: 4px; }
+.tiptap-root .voice-input__listening-overlay { bottom: 20px; z-index: 5; }
+.tiptap-root .voice-input__error-overlay { z-index: 6; }
+
+/* Keep text clear of the mic (as VoiceInput's textarea does) */
+.tiptap__content-wrap--voice .tiptap__prosemirror { padding-right: 60px; }
+.tiptap__content-wrap--voice .tiptap__placeholder { right: 60px; }
+
+/* Purple outline while listening (Perspective's .voice-input__textarea--listening) */
+.te-frame--listening {
+  --te-border: #ac38f5;
+  --te-accent: #ac38f5;
+  --te-accent-ring: rgba(139, 92, 246, 0.1);
+}
 </style>
