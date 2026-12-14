@@ -184,7 +184,7 @@ CustomToolbar.args = {
 CustomToolbar.storyName = 'Custom toolbar slot';
 
 /** Tilda — purple frame + Perspective "TILDA: Refine" button that opens the TildaRefinePrompt */
-export const Tilda = (args) => ({
+export const TildaRefine = (args) => ({
   components: { TiptapEditor, TildaRefinePrompt },
   setup() {
     const content = ref(args.modelValue ?? SAMPLE_CONTENT);
@@ -272,11 +272,11 @@ export const Tilda = (args) => ({
     </div>
   `,
 });
-Tilda.args = {
+TildaRefine.args = {
   modelValue: SAMPLE_CONTENT,
   height: 300,
   editable: true,
   placeholder: 'Start typing…',
   features: {},
 };
-Tilda.storyName = 'Tilda';
+TildaRefine.storyName = 'TildaRefine';
