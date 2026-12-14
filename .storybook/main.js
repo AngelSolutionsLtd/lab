@@ -38,7 +38,7 @@ const config = {
       VueSrcPath: path.resolve(__dirname, '..'),
     };
 
-    // Tiptap v2 packages have "type":"module" but also ship CJS builds via the
+    // Tiptap packages have "type":"module" but also ship CJS builds via the
     // "require" condition in their exports map.  Putting "require" first in
     // conditionNames makes webpack prefer the CJS build for every @tiptap
     // package (and any other package with a "require" export condition).
