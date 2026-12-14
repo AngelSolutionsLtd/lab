@@ -212,6 +212,10 @@
 
       <!-- Fullscreen pushed right -->
       <span class="tiptap__spacer" />
+
+      <!-- Custom toolbar slot — right-aligned -->
+      <slot name="toolbar-actions-right" :editor="editor" />
+
       <div v-if="features.fullscreen" class="tiptap__group">
         <button class="tiptap__btn tiptap__btn--toggle" :class="{ 'tiptap__btn--on': isFullscreen }" :aria-label="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'" :data-tip="isFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen'" @pointerdown.prevent="isFullscreen = !isFullscreen">
           <svg v-if="!isFullscreen" width="15" height="15" viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><polyline points="9 21 3 21 3 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><line x1="21" y1="3" x2="14" y2="10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="3" y1="21" x2="10" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>

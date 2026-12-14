@@ -1,5 +1,6 @@
-import { ref } from 'vue';
+import { ref, nextTick } from 'vue';
 import TiptapEditor from './TiptapEditor.vue';
+import TildaRefinePrompt from '../ai/TildaRefinePrompt.vue';
 
 export default {
   title: 'Components/Editors/Tiptap Editor',
@@ -173,3 +174,101 @@ CustomToolbar.args = {
   features: {},
 };
 CustomToolbar.storyName = 'Custom toolbar slot';
+
+/** Tilda — purple frame + Perspective "TILDA: Refine" button that opens the TildaRefinePrompt */
+export const Tilda = (args) => ({
+  components: { TiptapEditor, TildaRefinePrompt },
+  setup() {
+    const content = ref(args.modelValue ?? SAMPLE_CONTENT);
+    const refineOpen = ref(false);
+    const refineInstruction = ref('');
+    const refineOverlay = ref(null);
+
+    const openRefine = async () => {
+      refineOpen.value = true;
+      await nextTick();
+      // Perspective pins .tilda-refine-popup at top:45px, full width — centre it in the overlay instead
+      const popup = refineOverlay.value?.querySelector('.tilda-refine-popup');
+      if (popup) {
+        Object.assign(popup.style, {
+          top: '50%',
+          left: '50%',
+          right: 'auto',
+          width: '380px',
+          maxWidth: 'calc(100% - 32px)',
+          transform: 'translate(-50%, -50%)',
+        });
+      }
+    };
+
+    const closeRefine = () => {
+      refineOpen.value = false;
+      refineInstruction.value = '';
+    };
+
+    const handleRefine = (instruction) => {
+      // Example: send the instruction + current HTML to TILDA here
+      console.log('Refining with instruction:', instruction, content.value);
+    };
+
+    return { args, content, refineOpen, refineInstruction, refineOverlay, openRefine, closeRefine, handleRefine };
+  },
+  template: `
+    <div style="max-width: 860px; margin: 24px auto; font-family: sans-serif;">
+      <!-- position: relative so the refine overlay sits over (and centres on) the editor -->
+      <div style="position: relative;">
+        <!-- Tilda purple (Perspective tilda--base #9d32e6) for the outline + focus ring -->
+        <TiptapEditor
+          v-bind="args"
+          v-model="content"
+          style="--te-border:#9d32e6;--te-accent:#9d32e6;--te-accent-dark:#7e28b8;--te-accent-bg:#f5ebfd;--te-accent-bg2:#ebd6fa;--te-accent-ring:rgba(157,50,230,0.15);--te-accent-cell:rgba(157,50,230,0.06);--te-accent-border:rgba(157,50,230,0.25);"
+        >
+          <template #toolbar-actions-right>
+            <!-- Perspective's filled btn--tilda (gradient + hover effects).
+                 Inline styles mirror Perspective's editor-toolbar rule (.tox .tox-toolbar__group .btn--tilda),
+                 which also undoes Tiptap's toolbar button reset. -->
+            <button
+              type="button"
+              class="btn--tilda"
+              style="position:relative;z-index:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;min-width:80px;padding:0 12px;overflow:hidden;border:none;border-radius:4px;background:linear-gradient(94deg,#40c9ff -74.46%,#e81cff 114.83%);color:#fff;font-family:'Open Sans',Arial,sans-serif;font-size:14px;font-weight:700;text-transform:uppercase;white-space:nowrap;cursor:pointer;transition:all .2s ease;margin-right:4px;"
+              aria-label="Open Tilda refine prompt"
+              @mousedown.prevent
+              @click="openRefine"
+            >
+              <span class="entypo--twinkle"></span>
+              <span class="tilda-label">TILDA</span>
+            </button>
+          </template>
+        </TiptapEditor>
+
+        <!-- Refine prompt overlay — covers the editor box and centres the prompt on it
+             (mirrors Perspective's .tilda-ai-refine-overlay) -->
+        <div
+          v-if="refineOpen"
+          ref="refineOverlay"
+          style="position: absolute; inset: 0; background: rgba(0, 0, 0, 0.25); border-radius: 8px; z-index: 4;"
+          @click.self="closeRefine"
+        >
+          <TildaRefinePrompt
+            v-model="refineInstruction"
+            @close="closeRefine"
+            @refine="handleRefine"
+          />
+        </div>
+      </div>
+
+      <details style="margin-top: 16px; font-size: 12px; color: #6b7280;">
+        <summary style="cursor: pointer; user-select: none;">View HTML output</summary>
+        <pre style="background:#f3f4f6; padding:12px; border-radius:4px; overflow:auto; margin-top:8px;">{{ content }}</pre>
+      </details>
+    </div>
+  `,
+});
+Tilda.args = {
+  modelValue: SAMPLE_CONTENT,
+  height: 300,
+  editable: true,
+  placeholder: 'Start typing…',
+  features: {},
+};
+Tilda.storyName = 'Tilda';
