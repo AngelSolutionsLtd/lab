@@ -1178,6 +1178,8 @@ const activeLinkUrl = computed(() => editor.value?.getAttributes('link').href ||
   --te-border: #ac38f5;
   --te-accent: #ac38f5;
   --te-accent-ring: rgba(139, 92, 246, 0.1);
+}
+
 /* ── TILDA refine ───────────────────────────────── */
 .tiptap-root .tiptap__tilda-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
