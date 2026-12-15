@@ -18,6 +18,7 @@ export default {
     editable: { control: 'boolean' },
     placeholder: { control: 'text' },
     features: { control: 'object' },
+    showWordCount: { control: 'boolean' },
     voiceInput: { control: 'boolean' },
     tildaRefine: { control: 'boolean' },
   },
