@@ -18,6 +18,7 @@ export default {
     editable: { control: 'boolean' },
     placeholder: { control: 'text' },
     features: { control: 'object' },
+    tildaRefine: { control: 'boolean' },
   },
 };
 
@@ -181,3 +182,43 @@ CustomToolbar.args = {
   features: {},
 };
 CustomToolbar.storyName = 'Custom toolbar slot';
+
+/** TildaRefine — purple frame + the TILDA refine button and prompt (tildaRefine prop) */
+export const TildaRefine = (args) => ({
+  components: { TiptapEditor },
+  setup() {
+    const content = ref(args.modelValue ?? SAMPLE_CONTENT);
+
+    // Example: send instruction + html to TILDA, update content, then close()
+    const handleRefine = ({ instruction, html }) => {
+      console.log('Refining with instruction:', instruction, html);
+    };
+
+    return { args, content, handleRefine };
+  },
+  template: `
+    <div style="max-width: 860px; margin: 24px auto; font-family: sans-serif;">
+      <!-- Tilda purple (Perspective tilda--base #9d32e6) for the outline + focus ring -->
+      <TiptapEditor
+        v-bind="args"
+        v-model="content"
+        style="--te-border:#9d32e6;--te-accent:#9d32e6;--te-accent-dark:#7e28b8;--te-accent-bg:#f5ebfd;--te-accent-bg2:#ebd6fa;--te-accent-ring:rgba(157,50,230,0.15);--te-accent-cell:rgba(157,50,230,0.06);--te-accent-border:rgba(157,50,230,0.25);"
+        @on-tilda-refine="handleRefine"
+      />
+
+      <details style="margin-top: 16px; font-size: 12px; color: #6b7280;">
+        <summary style="cursor: pointer; user-select: none;">View HTML output</summary>
+        <pre style="background:#f3f4f6; padding:12px; border-radius:4px; overflow:auto; margin-top:8px;">{{ content }}</pre>
+      </details>
+    </div>
+  `,
+});
+TildaRefine.args = {
+  modelValue: SAMPLE_CONTENT,
+  height: 300,
+  editable: true,
+  placeholder: 'Start typing…',
+  features: {},
+  tildaRefine: true,
+};
+TildaRefine.storyName = 'TildaRefine';
