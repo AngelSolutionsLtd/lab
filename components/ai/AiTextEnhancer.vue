@@ -12,7 +12,7 @@
     <BubbleMenu
       v-if="capturedEditor"
       :editor="capturedEditor"
-      :tippy-options="{ theme: 'tiptap-bubble', placement: 'top', offset: [0, 8], zIndex: 60 }"
+      :options="{ placement: 'top', offset: 8 }"
       :should-show="shouldShowBubble"
       class="tiptap__link-bubble aite__bubble"
     >
@@ -102,7 +102,7 @@
 
 <script>
 import { ref, computed } from 'vue';
-import { BubbleMenu } from '@tiptap/vue-3';
+import { BubbleMenu } from '@tiptap/vue-3/menus';
 import TiptapEditor from '../editors/TiptapEditor.vue';
 
 const DEFAULT_ACTIONS = [

@@ -4,12 +4,23 @@ import TiptapEditor from './TiptapEditor.vue';
 export default {
   title: 'Components/Editors/Tiptap Editor',
   component: TiptapEditor,
+  tags: ['autodocs'],
+  parameters: {
+    docs: {
+      description: {
+        component: 'Rich-text editor built on **Tiptap v3** (MIT licence, free for commercial use). Bubble menus are positioned with Floating UI.',
+      },
+    },
+  },
   argTypes: {
     modelValue: { control: 'text' },
     height: { control: 'number' },
     editable: { control: 'boolean' },
     placeholder: { control: 'text' },
     features: { control: 'object' },
+    showWordCount: { control: 'boolean' },
+    voiceInput: { control: 'boolean' },
+    tildaRefine: { control: 'boolean' },
   },
 };
 
@@ -173,3 +184,61 @@ CustomToolbar.args = {
   features: {},
 };
 CustomToolbar.storyName = 'Custom toolbar slot';
+
+/** Speech — dictation mic in the editor box (voiceInput prop). Uses the Web Speech API; hidden in unsupported browsers */
+export const Speech = Template.bind({});
+Speech.args = {
+  modelValue: SAMPLE_CONTENT,
+  height: 300,
+  editable: true,
+  placeholder: 'Start typing or press the mic to dictate…',
+  features: {},
+  voiceInput: true,
+};
+Speech.storyName = 'Speech';
+Speech.parameters = {
+  docs: {
+    description: {
+      story: 'Set `voice-input` to show the VoiceInput microphone in the bottom-right of the editor box, as in Perspective: `<TiptapEditor v-model="html" voice-input />`. Click it and speak — finished phrases are inserted at the cursor. Uses the Web Speech API (Chrome, Edge and Safari); the mic is hidden in unsupported browsers and when the editor is read-only.',
+    },
+  },
+};
+/** TildaRefine — purple frame + the TILDA refine button and prompt (tildaRefine prop) */
+export const TildaRefine = (args) => ({
+  components: { TiptapEditor },
+  setup() {
+    const content = ref(args.modelValue ?? SAMPLE_CONTENT);
+
+    // Example: send instruction + html to TILDA, update content, then close()
+    const handleRefine = ({ instruction, html }) => {
+      console.log('Refining with instruction:', instruction, html);
+    };
+
+    return { args, content, handleRefine };
+  },
+  template: `
+    <div style="max-width: 860px; margin: 24px auto; font-family: sans-serif;">
+      <!-- Tilda purple (Perspective tilda--base #9d32e6) for the outline + focus ring -->
+      <TiptapEditor
+        v-bind="args"
+        v-model="content"
+        style="--te-border:#9d32e6;--te-accent:#9d32e6;--te-accent-dark:#7e28b8;--te-accent-bg:#f5ebfd;--te-accent-bg2:#ebd6fa;--te-accent-ring:rgba(157,50,230,0.15);--te-accent-cell:rgba(157,50,230,0.06);--te-accent-border:rgba(157,50,230,0.25);"
+        @on-tilda-refine="handleRefine"
+      />
+
+      <details style="margin-top: 16px; font-size: 12px; color: #6b7280;">
+        <summary style="cursor: pointer; user-select: none;">View HTML output</summary>
+        <pre style="background:#f3f4f6; padding:12px; border-radius:4px; overflow:auto; margin-top:8px;">{{ content }}</pre>
+      </details>
+    </div>
+  `,
+});
+TildaRefine.args = {
+  modelValue: SAMPLE_CONTENT,
+  height: 300,
+  editable: true,
+  placeholder: 'Start typing…',
+  features: {},
+  tildaRefine: true,
+};
+TildaRefine.storyName = 'TildaRefine';
